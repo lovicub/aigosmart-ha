@@ -28,6 +28,18 @@ class AigoClient(p.Client):
             {'iotId': p.required(device, 'iotId')}, '1.0.4')['data'])
         return {'source': 'live-tsl', 'properties': rows}
 
+    def discovery_devices(self):
+        """Fetch at most 20 account devices using one list request."""
+        result = self.signed(p.IOT, p.DEVICES, {'pageNo': 1, 'pageSize': 20}, '1.0.8')
+        data = result.get('data')
+        batch = data.get('data') if isinstance(data, dict) else None
+        if not isinstance(batch, list) or any(not isinstance(d, dict) for d in batch[:20]):
+            raise p.APIError('Invalid device list')
+        return batch[:20]
+
+    def discovery_tsl(self, device):
+        return self.signed(p.IOT, p.TSL, {'iotId': p.required(device, 'iotId')}, '1.0.4')['data']
+
     def authorize_property_write(self, method, url, body):
         permission, self._permission = self._permission, None
         return (permission is not None and method == 'POST' and url == p.IOT + '/thing/properties/set'

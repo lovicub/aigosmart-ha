@@ -8,7 +8,7 @@ from .recovery import RecoveryError, classify_failure
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([AigoRefreshTokenButton(entry.runtime_data)])
+    async_add_entities([AigoRefreshTokenButton(entry.runtime_data), AigoDiscoveryButton(entry.runtime_data)])
 
 
 class AigoRefreshTokenButton(AigoEntity, ButtonEntity):
@@ -45,3 +45,26 @@ class AigoRefreshTokenButton(AigoEntity, ButtonEntity):
                     'response_validation': 'IoT token refresh failed or the session manager is stopped. Check session diagnostics.',
                 }.get(reason, 'IoT token refresh failed. Check session diagnostics.')
             raise HomeAssistantError(message) from None
+
+
+class AigoDiscoveryButton(AigoEntity, ButtonEntity):
+    """Opt-in account-wide discovery; no device commands."""
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_translation_key = 'discover_account_devices'
+    _attr_icon = 'mdi:devices'
+
+    def __init__(self, coordinator):
+        super().__init__(coordinator, 'discover_account_devices')
+        self._attr_name = None
+
+    @property
+    def available(self):
+        return self.coordinator.discovery_status != 'running'
+
+    @property
+    def extra_state_attributes(self):
+        return None
+
+    async def async_press(self):
+        await self.coordinator.async_discover_devices()

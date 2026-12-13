@@ -73,3 +73,7 @@ HACS menu reference: https://www.hacs.xyz/docs/use/repositories/dashboard/
 Long-term live recovery and installed frontend behavior have not been validated.
 Offline tests cover registry identity, instrumentation, serialization/privacy,
 expiry, failure/recovery and the existing control/reconnect/refresh regressions.
+
+### Opt-in account device discovery
+
+The diagnostic button **Discover account devices** is disabled by default. Enable it in the device's entity settings and press it to scan the first page of up to 20 account devices. The scan reads each device's TSL capabilities; it does not read telemetry or send device commands. The diagnostic download includes only bounded counts of property types and access modes, enum properties, events and services. It contains no device identifiers or names from the scan. Status and results exist only in memory until the integration reloads; downloading diagnostics does not start a scan or make cloud requests. A partial or failed scan can be retried by pressing the button again.
