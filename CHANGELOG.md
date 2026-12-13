@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5-discovery.1 — Public Discovery beta
+
+- Adds an opt-in, disabled-by-default diagnostic button for bounded read-only account device discovery. Diagnostics contain capability counts only, not property names or feeder controls; results may be partial.
+- This beta is separate from the Community beta. See [tester instructions](docs/DISCOVERY_BETA.md).
+
 ## 0.1.4 — 2026-10-27
 
 - Bundle the native `custom:aigosmart-ha-integrated-card` smart-kettle dashboard with MIT attribution; the separately installed Premium Card remains optional and can coexist.
