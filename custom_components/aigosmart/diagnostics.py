@@ -8,6 +8,12 @@ async def async_get_config_entry_diagnostics(hass, entry):
     manager = runtime.session if runtime is not None else None
     values = diagnostic_values(manager, entry.data)
     failed = manager.diagnostics.last_failed_api_operation if manager is not None else None
+    status = getattr(runtime, 'discovery_status', None)
+    scan = getattr(runtime, 'discovery_scan', None)
+    if status not in ('not_started', 'running', 'complete', 'partial', 'failed'):
+        status = 'not_started'
+    if not isinstance(scan, list):
+        scan = []
     return {
         # Keep the original download fields and numeric timestamp compatibility.
         'authorization_status': values['authorization_status'],
@@ -32,6 +38,10 @@ async def async_get_config_entry_diagnostics(hass, entry):
             'failed_cycles': manager._failure_cycles if manager else 0,
             'read_retry_at': iso_timestamp(manager._read_retry_at) if manager else None,
             'full_login_fallback': 'unavailable_no_stored_password',
+        },
+        'discovery': {
+            'status': status,
+            'scan': scan,
         },
         'connection_status': values['connection_status'],
         'token_expiration': {

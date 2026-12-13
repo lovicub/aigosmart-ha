@@ -18,6 +18,8 @@ class AigoCoordinator(DataUpdateCoordinator):
         self.device = {'iotId': entry.data['device_id']}
         self.model = None
         self.write_result = None
+        self.discovery_status = "not_started"
+        self.discovery_scan = []
         self._io_lock = asyncio.Lock()
         self.session = SessionManager(hass, entry, client)
         self.session.on_change = self.async_update_listeners
@@ -41,6 +43,33 @@ class AigoCoordinator(DataUpdateCoordinator):
                 if isinstance(exc, ConfigEntryAuthFailed) or is_auth_error(exc):
                     raise ConfigEntryAuthFailed('Authentication required') from None
                 raise UpdateFailed(f'{stage}: {reason}') from None
+
+    async def async_discover_devices(self):
+        """Perform a bounded, explicitly requested read-only scan."""
+        async with self._io_lock:
+            self.discovery_status = 'running'
+            self.discovery_scan = []
+            try:
+                devices = await self.session.read(self.client.discovery_devices, stage='device_list')
+                failures = 0
+                for device in devices[:20]:
+                    try:
+                        raw = await self.session.read(self.client.discovery_tsl, device, stage='model_tsl_fetch')
+                        self.discovery_scan.append(summarize_tsl(raw))
+                    except ConfigEntryAuthFailed:
+                        raise
+                    except Exception:
+                        failures += 1
+                self.discovery_status = ('partial' if self.discovery_scan else 'failed') if failures else 'complete'
+            except ConfigEntryAuthFailed:
+                self.discovery_status = 'partial' if self.discovery_scan else 'failed'
+                self.entry.async_start_reauth(self.hass)
+            except Exception:
+                self.discovery_status = 'partial' if self.discovery_scan else 'failed'
+            finally:
+                if self.discovery_status == 'running':
+                    self.discovery_status = 'partial' if self.discovery_scan else 'failed'
+                self.async_update_listeners()
 
     async def async_write(self, identifier, value):
         async with self._io_lock:
@@ -84,3 +113,34 @@ class AigoCoordinator(DataUpdateCoordinator):
                 self.async_set_update_error(UpdateFailed("Device unavailable after write"))
             self.async_update_listeners()
             return self.write_result
+
+
+def summarize_tsl(raw):
+    """Count only fixed, reviewed categories; discard all provider strings."""
+    import json
+    if isinstance(raw, str):
+        if len(raw) > 1_000_000:
+            raise ValueError('TSL too large')
+        raw = json.loads(raw)
+    if not isinstance(raw, dict) or not isinstance(raw.get('properties'), list):
+        raise ValueError('Invalid TSL')
+    properties = raw['properties'][:1000]
+    types = {key: 0 for key in ('int', 'float', 'double', 'bool', 'enum', 'text', 'date', 'array', 'struct', 'other')}
+    access = {key: 0 for key in ('read_only', 'read_write', 'write_only', 'other')}
+    for prop in properties:
+        if not isinstance(prop, dict):
+            types['other'] += 1
+            access['other'] += 1
+            continue
+        dtype = prop.get('dataType')
+        kind = dtype.get('type') if isinstance(dtype, dict) else None
+        types[kind if isinstance(kind, str) and kind in types else 'other'] += 1
+        mode = prop.get('accessMode')
+        access[{'r': 'read_only', 'rw': 'read_write', 'w': 'write_only'}.get(mode if isinstance(mode, str) else None, 'other')] += 1
+    def count(key):
+        value = raw.get(key)
+        return min(len(value), 1000) if isinstance(value, list) else 0
+    return {'property_count': len(properties), 'property_types': types,
+            'property_access': access, 'enum_property_count': types['enum'],
+            'events_count': count('events'), 'services_count': count('services'),
+            'scan_mode': 'read_only'}
