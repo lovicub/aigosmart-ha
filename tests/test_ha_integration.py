@@ -179,6 +179,23 @@ class HATests(unittest.IsolatedAsyncioTestCase):
         self.c.last_update_success = False
         self.assertFalse(sensor.available)
 
+    async def test_listener_notifications_and_failed_updates_do_not_emit_stale_events(self):
+        from custom_components.aigosmart.ready import END_GRACE, ReadyTracker
+        now = [1000.0]
+        self.c.ready = ReadyTracker(clock=lambda: now[0])
+        received = []
+        self.c.async_subscribe_ready(received.extend)
+        self.c.async_set_updated_data(self.reading(1, 2, 30))
+        self.c.async_set_updated_data(self.reading(0, 1, 30))
+        now[0] += END_GRACE + 1
+        self.c.async_update_listeners()
+        self.assertEqual(received, [])
+        self.c.last_update_success = False
+        self.c.async_update_listeners()
+        self.c.last_update_success = True
+        self.c.async_set_updated_data(self.reading(0, 1, 30))
+        self.assertEqual(received, [])
+
     async def test_water_event_entity_triggers_derived_events(self):
         from custom_components.aigosmart.event import WaterEvent
         self.c.model = self.ready_model()

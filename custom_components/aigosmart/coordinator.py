@@ -25,11 +25,18 @@ class AigoCoordinator(DataUpdateCoordinator):
         self.session.on_change = self.async_update_listeners
         self.ready = ReadyTracker()
         self._ready_listeners = []
+        self._ready_data = None
 
     @callback
     def async_update_listeners(self):
         # Derive the kettle events before entities read their state.
-        events = self.ready.process(self.data)
+        events = []
+        if not self.last_update_success:
+            self.ready = ReadyTracker()
+            self._ready_data = None
+        elif self.data is not self._ready_data:
+            self._ready_data = self.data
+            events = self.ready.process(self.data)
         super().async_update_listeners()
         if events:
             for listener in list(self._ready_listeners):

@@ -1,7 +1,7 @@
 # AigoSmart HA
 
 Native Home Assistant integration for AigoSmart kettles using the AigoSmart /
-Alibaba IoT cloud API. Version **0.1.4**.
+Alibaba IoT cloud API. Version **0.1.5-beta.1** (prerelease).
 
 Includes **AigoSmart HA Integrated**, a bundled Premium dashboard card, installed
 and updated with this integration. No second HACS frontend installation is needed.
@@ -32,7 +32,7 @@ are preserved; heating commands are never replayed. See [changelog](CHANGELOG.md
 - Operating mode selection: 0, 1 or 2, with TSL labels in `mode_labels`.
 - Heat preservation: 0–13 hours using a number entity.
 - Monitoring: heating state, status, target temperature, time and heat preservation.
-- Water ready: a `Water ready` binary sensor and a `Water` event entity (`ready`, `interrupted`, `keep_warm_finished`), derived from status, mode, water temperature and target temperature, for models whose TSL declares them.
+- Water ready: a `Water ready` binary sensor and a `Water` event entity (`ready`, `interrupted`, `keep_warm_finished`), derived from status, mode, water temperature and target temperature, for models whose TSL declares them. These are estimates based on cloud snapshots, not device-reported events. Manual stops near the target can be indistinguishable from completion; missed reports, restarts or reloads may suppress events. Verify behavior on your device before using them in automations.
 - Cloud polling every 15 seconds by default; configurable from 15 to 3600 seconds.
 - Live TSL access/type/range/step validation before writes.
 - One write attempt per action, no automatic retries, followed by confirmation reads.
@@ -319,7 +319,7 @@ no resources are automatically changed in YAML mode:
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /aigosmart-ha-integrated/aigosmart-ha-integrated-card.js?v=0.1.4-card-0.1.1-beta.1
+    - url: /aigosmart-ha-integrated/aigosmart-ha-integrated-card.js?v=0.1.5-beta.1-card-0.1.1-beta.1
       type: module
 ```
 

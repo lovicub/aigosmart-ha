@@ -56,6 +56,8 @@ class _Cycle:
         self.boiled = False
         self.keep_warm_since = None
         self.stopped_since = None
+        self.last_remaining = None
+        self.remaining_observed_at = None
 
 
 class ReadyTracker:
@@ -66,16 +68,16 @@ class ReadyTracker:
         self._cycle = None
         self._last = None
 
-    def _is_ready(self, cycle, status, temp, target):
+    def _is_ready(self, cycle, switch, status, temp, target):
         if temp is None or target is None:
             return False
         if cycle.mode == 1:
             # After boiling, ready once the water has cooled down to the target.
-            return cycle.boiled and status in KEEP_WARM_STATES and temp <= target + self.tolerance
+            return switch == 1 and cycle.boiled and status in KEEP_WARM_STATES and temp <= target + self.tolerance
         if cycle.mode == 2:
-            return status in KEEP_WARM_STATES and temp >= target - self.tolerance
-        # Mode 0 and unknown modes: heating has finished and the target is reached.
-        return status != STATUS_HEATING and temp >= target - self.tolerance
+            return switch == 1 and status in KEEP_WARM_STATES and temp >= target - self.tolerance
+        # Mode 0: the switch is off, the device is in standby and the target is reached.
+        return cycle.mode == 0 and switch == 0 and status == STATUS_STANDBY and temp >= target - self.tolerance
 
     def process(self, data):
         """Return the (event_type, attributes) pairs produced by this update."""
@@ -88,7 +90,7 @@ class ReadyTracker:
             return []  # Listeners are also notified about changes that are not new data.
         self._last = snapshot
 
-        if self._cycle is None and (switch == 1 or status == STATUS_HEATING):
+        if self._cycle is None and switch == 1 and status == STATUS_HEATING:
             self._cycle = _Cycle()
             self.ready = False
         events = self._advance(switch, status, mode, temp, target, remaining) if self._cycle else []
@@ -106,7 +108,7 @@ class ReadyTracker:
             cycle.keep_warm_since = now
         attributes = {'temperature': temp, 'target_temperature': target, 'mode': cycle.mode}
 
-        if not cycle.ready_fired and self._is_ready(cycle, status, temp, target):
+        if not cycle.ready_fired and self._is_ready(cycle, switch, status, temp, target):
             cycle.ready_fired = True
             self.ready = True
             events.append((EVENT_READY, attributes))
@@ -114,14 +116,24 @@ class ReadyTracker:
         if switch == 0 and status == STATUS_STANDBY:
             if cycle.ready_fired:
                 kept_warm = cycle.keep_warm_since is not None and now - cycle.keep_warm_since >= MIN_KEEP_WARM
-                if kept_warm and remaining in (0, None):
+                countdown_elapsed = (now - cycle.remaining_observed_at
+                                     if cycle.remaining_observed_at is not None else None)
+                if (kept_warm and remaining == 0 and cycle.last_remaining == 1
+                        and countdown_elapsed is not None and 30 <= countdown_elapsed <= 150):
                     events.append((EVENT_KEEP_WARM_FINISHED, attributes))
                 self._cycle = None
             elif cycle.stopped_since is None:
                 cycle.stopped_since = now
-            elif now - cycle.stopped_since >= END_GRACE:
+            elif (now - cycle.stopped_since >= END_GRACE and temp is not None
+                  and target is not None and cycle.mode in (0, 1, 2)):
                 events.append((EVENT_INTERRUPTED, attributes))
                 self._cycle = None
         else:
             cycle.stopped_since = None
+            if switch == 1 and status in KEEP_WARM_STATES:
+                if remaining is None:
+                    cycle.last_remaining = cycle.remaining_observed_at = None
+                elif remaining != cycle.last_remaining:
+                    cycle.last_remaining = remaining
+                    cycle.remaining_observed_at = now
         return events

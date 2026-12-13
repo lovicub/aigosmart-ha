@@ -42,7 +42,8 @@ class ReadyTests(unittest.TestCase):
         self.assertEqual(events, [(EVENT_READY, {'temperature': 68, 'target_temperature': 70, 'mode': 0})])
 
     def test_mode_0_with_water_already_hot(self):
-        self.assertEqual(self.feed(1, 1, 0, 65, 40), [EVENT_READY])
+        self.assertEqual(self.feed(1, 1, 0, 65, 40), [])
+        self.assertEqual(self.feed(0, 1, 0, 65, 40), [])
 
     def test_stop_below_the_target_is_interrupted_after_the_grace_period(self):
         self.feed(1, 2, 0, 30, 70)
@@ -91,7 +92,8 @@ class ReadyTests(unittest.TestCase):
         self.assertEqual(self.feed(1, 4, 1, 74, 70, after=15), [EVENT_READY])
 
     def test_ready_flag_drops_when_the_water_cools_down(self):
-        self.feed(1, 1, 0, 70, 70)
+        self.feed(1, 2, 0, 70, 70)
+        self.feed(0, 1, 0, 70, 70)
         self.assertTrue(self.tracker.ready)
         self.feed(0, 1, 0, 66, 70, after=60)
         self.assertTrue(self.tracker.ready)
@@ -99,7 +101,7 @@ class ReadyTests(unittest.TestCase):
         self.assertFalse(self.tracker.ready)
 
     def test_a_new_cycle_starts_from_scratch(self):
-        self.feed(1, 1, 0, 70, 70)
+        self.feed(1, 2, 0, 70, 70)
         self.feed(0, 1, 0, 70, 70, after=15)
         self.assertEqual(self.feed(1, 2, 0, 70, 90, after=15), [])
         self.assertFalse(self.tracker.ready)
@@ -121,3 +123,50 @@ class ReadyTests(unittest.TestCase):
             self.assertFalse(supported(model(*(n for n in needed if n != missing))))
         self.assertFalse(supported(None))
         self.assertFalse(supported({}))
+
+class ConservativeReadyTests(unittest.TestCase):
+    def test_missing_and_misleading_countdown_do_not_report_finish(self):
+        for remaining, previous in ((None, 1), (0, 55), (0, None)):
+            clock = Clock()
+            tracker = ReadyTracker(clock=clock)
+            tracker.process(data(1, 2, 2, 40, 70))
+            tracker.process(data(1, 4, 2, 70, 70, previous))
+            clock.now += MIN_KEEP_WARM + 60
+            self.assertEqual(tracker.process(data(0, 1, 0, 70, 70, remaining)), [])
+
+    def test_status_flicker_does_not_finish_mode_zero_while_switch_on(self):
+        tracker = ReadyTracker(clock=Clock())
+        tracker.process(data(1, 2, 0, 65, 70))
+        self.assertEqual(tracker.process(data(1, 1, 0, 70, 70)), [])
+        self.assertFalse(tracker.ready)
+
+    def test_startup_during_keep_warm_does_not_invent_a_cycle(self):
+        tracker = ReadyTracker(clock=Clock())
+        self.assertEqual(tracker.process(data(1, 4, 2, 70, 70, 1)), [])
+        self.assertEqual(tracker.process(data(0, 1, 0, 70, 70, 0)), [])
+        self.assertFalse(tracker.ready)
+
+    def test_missing_temperature_never_produces_interruption(self):
+        clock = Clock()
+        tracker = ReadyTracker(clock=clock)
+        tracker.process(data(1, 2, 0, 40, 70))
+        tracker.process(data(0, 1, 0, None, 70))
+        clock.now += END_GRACE + 1
+        self.assertEqual(tracker.process(data(0, 1, 0, None, 70)), [])
+
+    def test_countdown_too_old_or_too_early_does_not_finish(self):
+        for elapsed in (5, 151):
+            clock = Clock()
+            tracker = ReadyTracker(clock=clock)
+            tracker.process(data(1, 2, 2, 40, 70))
+            tracker.process(data(1, 4, 2, 70, 70, 5))
+            clock.now += MIN_KEEP_WARM
+            tracker.process(data(1, 4, 2, 70, 70, 1))
+            clock.now += elapsed
+            self.assertEqual(tracker.process(data(0, 1, 0, 70, 70, 0)), [])
+
+    def test_manual_off_with_stale_keep_warm_status_does_not_report_ready(self):
+        tracker = ReadyTracker(clock=Clock())
+        tracker.process(data(1, 2, 2, 60, 70))
+        self.assertEqual(tracker.process(data(0, 4, 0, 70, 70)), [])
+        self.assertFalse(tracker.ready)

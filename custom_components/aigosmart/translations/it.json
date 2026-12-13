@@ -106,6 +106,9 @@
       },
       "refresh_token_expires_at": {
         "name": "Scadenza token di refresh"
+      },
+      "water_temperature": {
+        "name": "Temperatura dell’acqua"
       }
     },
     "select": {
@@ -134,11 +137,28 @@
     "binary_sensor": {
       "heating": {
         "name": "Riscaldamento"
+      },
+      "water_ready": {
+        "name": "Acqua pronta"
       }
     },
     "switch": {
       "heating": {
         "name": "Riscaldamento"
+      }
+    },
+    "event": {
+      "water": {
+        "name": "Acqua",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "ready": "Pronta",
+              "interrupted": "Interrotto",
+              "keep_warm_finished": "Mantenimento in caldo terminato"
+            }
+          }
+        }
       }
     }
   }

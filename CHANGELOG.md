@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.5-beta.1 — Community enhancements
+
+Thanks to @BHAEK for PRs #5–#13: non-blocking card registration (#5),
+translated entity names (#6, #7) and Italian (#8), number availability (#9),
+device classes (#10), water temperature (#11), bounded diagnostics (#12), and
+derived water-ready events (#13). Cycle events are estimates from cloud snapshots;
+validate them on actual hardware before relying on them. Unknown diagnostic fields
+are omitted for privacy. Existing entity IDs and stable v0.1.4 remain unchanged.
+
 ## 0.1.4 — 2026-10-27
 
 - Bundle the native `custom:aigosmart-ha-integrated-card` smart-kettle dashboard with MIT attribution; the separately installed Premium Card remains optional and can coexist.

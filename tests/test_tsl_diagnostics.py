@@ -72,7 +72,7 @@ class DiagnosticsTests(unittest.TestCase):
         summary = export(self.runtime())['model']
         self.assertEqual(summary['declared_properties'], [{
             'identifier': 'Target_temperature', 'access': 'read-write', 'data_type': 'int',
-            'constraints': {'min': 40, 'max': 90, 'step': 5, 'unit': '°C'}}])
+            'constraints': {'min': 40, 'max': 90, 'step': 5}}])
         self.assertEqual([row['identifier'] for row in summary['events']], ['post', 'hardwareReset'])
         self.assertEqual([row['identifier'] for row in summary['services']], ['set', 'get'])
         reported = {row['property']: row['value'] for row in summary['reported_properties']}
@@ -89,3 +89,17 @@ class DiagnosticsTests(unittest.TestCase):
         empty = {'declared_properties': [], 'events': [], 'services': [], 'reported_properties': []}
         self.assertEqual(export(None)['model'], empty)
         self.assertEqual(export(SimpleNamespace(session=None, model=None, data=None))['model'], empty)
+
+class AdversarialDiagnosticsTests(unittest.TestCase):
+    def test_unknown_fields_and_nested_strings_are_not_exported(self):
+        private = 'PRIVATE_123456789'
+        model = {'properties': [{'identifier': 'customer42', 'constraints': {'min': private}},
+                                 {'identifier': 'temperature', 'data_type': private,
+                                  'constraints': {'min': private, 'unit': private}}],
+                 'events': [{'identifier': 'post', 'type': private, 'output': [private]}],
+                 'services': [{'identifier': private, 'type': private}]}
+        runtime = SimpleNamespace(session=None, model=model,
+                                  data={'customer42': {'value': 123456789}, 'temperature': {'value': private}})
+        result = json.dumps(export(runtime))
+        for secret in (private, 'customer42', '123456789'):
+            self.assertNotIn(secret, result)
