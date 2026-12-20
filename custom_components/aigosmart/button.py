@@ -18,7 +18,8 @@ class AigoRefreshTokenButton(AigoEntity, ButtonEntity):
 
     def __init__(self, coordinator):
         super().__init__(coordinator, 'refresh_iot_token')
-        self._attr_name = None
+        # The base entity sets a name; remove it so HA uses translation_key.
+        del self._attr_name
 
     @property
     def available(self):
@@ -56,7 +57,8 @@ class AigoDiscoveryButton(AigoEntity, ButtonEntity):
 
     def __init__(self, coordinator):
         super().__init__(coordinator, 'discover_account_devices')
-        self._attr_name = None
+        # The base entity sets a name; remove it so HA uses translation_key.
+        del self._attr_name
 
     @property
     def available(self):

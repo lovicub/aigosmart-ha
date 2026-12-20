@@ -74,7 +74,7 @@
         "name": "Refresh IoT Token"
       },
       "discover_account_devices": {
-        "name": "Discover account devices"
+        "name": "Discover devices"
       }
     }
   }

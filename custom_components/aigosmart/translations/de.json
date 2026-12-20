@@ -74,7 +74,7 @@
         "name": "IoT-Token erneuern"
       },
       "discover_account_devices": {
-        "name": "Kontogeräte entdecken"
+        "name": "Geräte entdecken"
       }
     }
   }
