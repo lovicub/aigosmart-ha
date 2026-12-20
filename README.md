@@ -1,7 +1,10 @@
 # AigoSmart HA
 
+
+> **Discovery beta:** This is separate from the Community beta. Switching to it can remove Community-only entities and functions until the branches are combined. See [Discovery beta instructions](docs/DISCOVERY_BETA.md) for installation, diagnostics, privacy and rollback.
+
 Native Home Assistant integration for AigoSmart kettles using the AigoSmart /
-Alibaba IoT cloud API. Version **0.1.4**.
+Alibaba IoT cloud API. Version **0.1.5-discovery.1** (opt-in Discovery beta).
 
 Includes **AigoSmart HA Integrated**, a bundled Premium dashboard card, installed
 and updated with this integration. No second HACS frontend installation is needed.
@@ -318,7 +321,7 @@ no resources are automatically changed in YAML mode:
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /aigosmart-ha-integrated/aigosmart-ha-integrated-card.js?v=0.1.4-card-0.1.1-beta.1
+    - url: /aigosmart-ha-integrated/aigosmart-ha-integrated-card.js?v=0.1.5-discovery.1-card-0.1.1-beta.1
       type: module
 ```
 

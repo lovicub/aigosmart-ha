@@ -72,6 +72,9 @@
     "button": {
       "refresh_iot_token": {
         "name": "IoT-Token erneuern"
+      },
+      "discover_account_devices": {
+        "name": "Geräte entdecken"
       }
     }
   }
